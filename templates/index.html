@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+
+{% block title %}Security Dashboard - SecureFlow{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-5">
+            <div>
+                <h1 class="mb-2"><i class="fas fa-shield-alt me-2"></i>Security Dashboard</h1>
+                <p class="text-muted mb-0">Comprehensive vulnerability management across your infrastructure</p>
+            </div>
+            <div>
+                <a href="{{ url_for('upload') }}" class="btn btn-primary btn-lg me-2">
+                    <i class="fas fa-upload me-2"></i>New Scan
+                </a>
+                <a href="{{ url_for('config') }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-cog me-2"></i>Settings
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Statistics Cards -->
+<div class="row mb-5">
+    <div class="col-lg-3 col-md-6 mb-4">
+        <div class="card stats-card h-100">
+            <div class="card-body">
+                <div class="icon-wrapper">
+                    <i class="fas fa-search fa-lg text-white"></i>
+                </div>
+                <div class="stats-number">{{ total_scans }}</div>
+                <h6 class="text-muted mb-0">Total Scans</h6>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-4">
+        <div class="card stats-card h-100">
+            <div class="card-body">
+                <div class="icon-wrapper">
+                    <i class="fas fa-exclamation-triangle fa-lg text-white"></i>
+                </div>
+                <div class="stats-number">{{ total_vulnerabilities }}</div>
+                <h6 class="text-muted mb-0">Vulnerabilities Found</h6>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-4">
+        <div class="card stats-card h-100">
+            <div class="card-body">
+                <div class="icon-wrapper">
+                    <i class="fas fa-ticket-alt fa-lg text-white"></i>
+                </div>
+                <div class="stats-number">{{ tickets_created }}</div>
+                <h6 class="text-muted mb-0">Jira Tickets Created</h6>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-3 col-md-6 mb-4">
+        <div class="card stats-card h-100">
+            <div class="card-body">
+                <div class="icon-wrapper {% if not jira_configured %}opacity-50{% endif %}">
+                    <i class="fas fa-plug fa-lg text-white"></i>
+                </div>
+                <div class="h5 mb-2 {% if jira_configured %}text-success{% else %}text-danger{% endif %}">
+                    {% if jira_configured %}Connected{% else %}Disconnected{% endif %}
+                </div>
+                <h6 class="text-muted mb-0">Jira Integration</h6>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="row mb-4">
+    <div class="col-12">
+        <h3>Quick Actions</h3>
+        <div class="btn-group" role="group">
+            <a href="{{ url_for('upload') }}" class="btn btn-primary">
+                <i class="fas fa-upload me-1"></i>Upload New Scan
+            </a>
+            <a href="{{ url_for('tickets') }}" class="btn btn-secondary">
+                <i class="fas fa-ticket-alt me-1"></i>View All Tickets
+            </a>
+            {% if not jira_configured %}
+            <a href="{{ url_for('config') }}" class="btn btn-warning">
+                <i class="fas fa-cog me-1"></i>Configure Jira
+            </a>
+            {% endif %}
+            <button type="button" class="btn btn-info" onclick="testJiraConnection()">
+                <i class="fas fa-plug me-1"></i>Test Jira Connection
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Scans -->
+<div class="row">
+    <div class="col-12">
+        <h3>Recent Scans</h3>
+        {% if recent_scans %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Scan Name</th>
+                        <th>Date</th>
+                        <th>Vulnerabilities</th>
+                        <th>Tickets Created</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for scan in recent_scans %}
+                    <tr>
+                        <td>
+                            <a href="{{ url_for('scan_details', scan_id=scan.id) }}" class="text-decoration-none">
+                                {{ scan.scan_name }}
+                            </a>
+                        </td>
+                        <td>{{ scan.scan_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            <span class="badge bg-warning">{{ scan.total_vulnerabilities }}</span>
+                        </td>
+                        <td>
+                            <span class="badge bg-success">{{ scan.tickets_created or 0 }}</span>
+                        </td>
+                        <td>
+                            {% if scan.status == 'completed' %}
+                                <span class="badge bg-success">{{ scan.status.title() }}</span>
+                            {% elif scan.status == 'failed' %}
+                                <span class="badge bg-danger">{{ scan.status.title() }}</span>
+                            {% else %}
+                                <span class="badge bg-warning">{{ scan.status.title() }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{{ url_for('scan_details', scan_id=scan.id) }}" class="btn btn-sm btn-outline-primary">
+                                View Details
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle me-2"></i>
+            No scans found. <a href="{{ url_for('upload') }}" class="alert-link">Upload your first scan</a> to get started.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Connection Test Modal -->
+<div class="modal fade" id="connectionTestModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Jira Connection Test</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="connectionTestResult">
+                    <div class="text-center">
+                        <div class="spinner-border" role="status">
+                            <span class="visually-hidden">Testing connection...</span>
+                        </div>
+                        <p class="mt-2">Testing Jira connection...</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function testJiraConnection() {
+    const modal = new bootstrap.Modal(document.getElementById('connectionTestModal'));
+    modal.show();
+    
+    // Reset modal content
+    document.getElementById('connectionTestResult').innerHTML = `
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Testing connection...</span>
+            </div>
+            <p class="mt-2">Testing Jira connection...</p>
+        </div>
+    `;
+    
+    fetch('/api/test_jira', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        const resultDiv = document.getElementById('connectionTestResult');
+        if (data.success) {
+            resultDiv.innerHTML = `
+                <div class="alert alert-success">
+                    <i class="fas fa-check-circle me-2"></i>
+                    <strong>Connection Successful!</strong><br>
+                    ${data.message}
+                </div>
+            `;
+        } else {
+            resultDiv.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="fas fa-times-circle me-2"></i>
+                    <strong>Connection Failed!</strong><br>
+                    ${data.message}
+                </div>
+            `;
+        }
+    })
+    .catch(error => {
+        document.getElementById('connectionTestResult').innerHTML = `
+            <div class="alert alert-danger">
+                <i class="fas fa-times-circle me-2"></i>
+                <strong>Error!</strong><br>
+                ${error.message}
+            </div>
+        `;
+    });
+}
+</script>
+{% endblock %}

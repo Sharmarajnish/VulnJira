@@ -1,0 +1,499 @@
+{% extends "base.html" %}
+
+{% block title %}Tickets - Jira Vulnerability Integration{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h1 class="mb-4">
+            <i class="fas fa-ticket-alt me-2"></i>Vulnerability Tickets
+        </h1>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-filter me-2"></i>Filters
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="GET" id="filterForm">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="scan_id" class="form-label">Scan</label>
+                                <select class="form-select" id="scan_id" name="scan_id">
+                                    <option value="">All Scans</option>
+                                    {% for scan in scans %}
+                                    <option value="{{ scan.id }}" 
+                                            {{ 'selected' if current_filters.scan_id == scan.id else '' }}>
+                                        {{ scan.scan_name }} ({{ scan.scan_date.strftime('%Y-%m-%d') }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-2">
+                            <div class="mb-3">
+                                <label for="severity" class="form-label">Severity</label>
+                                <select class="form-select" id="severity" name="severity">
+                                    <option value="">All Severities</option>
+                                    {% for severity in severities %}
+                                    <option value="{{ severity }}" 
+                                            {{ 'selected' if current_filters.severity == severity else '' }}>
+                                        {{ severity.title() }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-2">
+                            <div class="mb-3">
+                                <label for="status" class="form-label">Status</label>
+                                <select class="form-select" id="status" name="status">
+                                    <option value="">All Statuses</option>
+                                    {% for status in statuses %}
+                                    <option value="{{ status }}" 
+                                            {{ 'selected' if current_filters.status == status else '' }}>
+                                        {{ status.title() }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-3">
+                            <div class="mb-3">
+                                <label for="assignee" class="form-label">Assignee</label>
+                                <select class="form-select" id="assignee" name="assignee">
+                                    <option value="">All Assignees</option>
+                                    <option value="unassigned" 
+                                            {{ 'selected' if current_filters.assignee == 'unassigned' else '' }}>
+                                        Unassigned
+                                    </option>
+                                    {% for assignee in assignees %}
+                                    <option value="{{ assignee }}" 
+                                            {{ 'selected' if current_filters.assignee == assignee else '' }}>
+                                        {{ assignee }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-2">
+                            <div class="mb-3">
+                                <label class="form-label">&nbsp;</label>
+                                <div class="d-flex gap-1">
+                                    <button type="submit" class="btn btn-primary btn-sm">
+                                        <i class="fas fa-search"></i>
+                                    </button>
+                                    <a href="{{ url_for('tickets') }}" class="btn btn-secondary btn-sm">
+                                        <i class="fas fa-times"></i>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Bulk Actions -->
+{% if vulnerabilities and vulnerabilities.items %}
+<div class="row mb-3">
+    <div class="col-12">
+        <div class="d-flex gap-2 align-items-center">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="selectAll">
+                <label class="form-check-label" for="selectAll">
+                    Select All
+                </label>
+            </div>
+            <button type="button" class="btn btn-success btn-sm" onclick="createSelectedTickets()" id="createTicketsBtn" disabled>
+                <i class="fas fa-plus me-1"></i>Create Tickets for Selected
+            </button>
+            <span id="selectedCount" class="text-muted">0 selected</span>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Vulnerabilities Table -->
+{% if vulnerabilities and vulnerabilities.items %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th width="30">
+                                    <input type="checkbox" id="headerCheckbox">
+                                </th>
+                                <th>File</th>
+                                <th>Line</th>
+                                <th>Severity</th>
+                                <th>Type</th>
+                                <th>Description</th>
+                                <th>CVE</th>
+                                <th>Assignee</th>
+                                <th>Status</th>
+                                <th>Ticket</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for vuln in vulnerabilities.items %}
+                            <tr>
+                                <td>
+                                    <input type="checkbox" class="vulnerability-checkbox" 
+                                           value="{{ vuln.id }}" data-status="{{ vuln.ticket_status }}">
+                                </td>
+                                <td>
+                                    <code class="small">{{ vuln.file_path }}</code>
+                                </td>
+                                <td>
+                                    <span class="badge bg-secondary">{{ vuln.line_number }}</span>
+                                </td>
+                                <td>
+                                    {% if vuln.severity == 'critical' %}
+                                        <span class="badge severity-critical">{{ vuln.severity.title() }}</span>
+                                    {% elif vuln.severity == 'high' %}
+                                        <span class="badge severity-high">{{ vuln.severity.title() }}</span>
+                                    {% elif vuln.severity == 'medium' %}
+                                        <span class="badge severity-medium">{{ vuln.severity.title() }}</span>
+                                    {% else %}
+                                        <span class="badge severity-low">{{ vuln.severity.title() }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ vuln.vulnerability_type }}</td>
+                                <td>
+                                    <div class="text-truncate" style="max-width: 300px;" 
+                                         title="{{ vuln.description }}">
+                                        {{ vuln.description }}
+                                    </div>
+                                </td>
+                                <td>
+                                    {% if vuln.cve_id %}
+                                        <span class="badge bg-danger" title="{{ vuln.cve_details or 'No details available' }}">
+                                            {{ vuln.cve_id }}
+                                        </span>
+                                    {% else %}
+                                        <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if vuln.assignee_email %}
+                                        <small>{{ vuln.assignee_email }}</small>
+                                    {% else %}
+                                        <span class="text-muted">Unassigned</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if vuln.ticket_status == 'created' %}
+                                        <span class="badge bg-success">Created</span>
+                                    {% elif vuln.ticket_status == 'failed' %}
+                                        <span class="badge bg-danger">Failed</span>
+                                    {% else %}
+                                        <span class="badge bg-warning">Pending</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if vuln.jira_ticket_key %}
+                                        <a href="{{ vuln.jira_ticket_url }}" target="_blank" 
+                                           class="text-decoration-none">
+                                            {{ vuln.jira_ticket_key }}
+                                            <i class="fas fa-external-link-alt small"></i>
+                                        </a>
+                                    {% else %}
+                                        <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if vuln.ticket_status == 'pending' %}
+                                        <button type="button" class="btn btn-sm btn-outline-success" 
+                                                onclick="createSingleTicket({{ vuln.id }})">
+                                            <i class="fas fa-plus"></i>
+                                        </button>
+                                    {% elif vuln.ticket_status == 'failed' %}
+                                        <button type="button" class="btn btn-sm btn-outline-warning" 
+                                                onclick="createSingleTicket({{ vuln.id }})" 
+                                                title="Retry ticket creation">
+                                            <i class="fas fa-redo"></i>
+                                        </button>
+                                    {% endif %}
+                                    
+                                    <button type="button" class="btn btn-sm btn-outline-info" 
+                                            onclick="showVulnDetails({{ vuln.id }})" 
+                                            title="View details">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Pagination -->
+        {% if vulnerabilities.pages > 1 %}
+        <nav aria-label="Vulnerabilities pagination" class="mt-3">
+            <ul class="pagination justify-content-center">
+                {% if vulnerabilities.has_prev %}
+                    <li class="page-item">
+                        <a class="page-link" href="{{ url_for('tickets', page=vulnerabilities.prev_num, **current_filters) }}">Previous</a>
+                    </li>
+                {% endif %}
+                
+                {% for page_num in vulnerabilities.iter_pages() %}
+                    {% if page_num %}
+                        {% if page_num != vulnerabilities.page %}
+                            <li class="page-item">
+                                <a class="page-link" href="{{ url_for('tickets', page=page_num, **current_filters) }}">{{ page_num }}</a>
+                            </li>
+                        {% else %}
+                            <li class="page-item active">
+                                <span class="page-link">{{ page_num }}</span>
+                            </li>
+                        {% endif %}
+                    {% else %}
+                        <li class="page-item disabled">
+                            <span class="page-link">…</span>
+                        </li>
+                    {% endif %}
+                {% endfor %}
+                
+                {% if vulnerabilities.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="{{ url_for('tickets', page=vulnerabilities.next_num, **current_filters) }}">Next</a>
+                    </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% else %}
+<div class="row">
+    <div class="col-12">
+        <div class="alert alert-info text-center">
+            <i class="fas fa-info-circle me-2"></i>
+            No vulnerabilities found matching your criteria.
+            <a href="{{ url_for('upload') }}" class="alert-link">Upload a scan</a> to get started.
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Vulnerability Details Modal -->
+<div class="modal fade" id="vulnDetailsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Vulnerability Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="vulnDetailsContent">
+                <!-- Content will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Progress Modal -->
+<div class="modal fade" id="progressModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Creating Tickets</h5>
+            </div>
+            <div class="modal-body">
+                <div class="text-center">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Creating tickets...</span>
+                    </div>
+                    <p class="mt-2" id="progressMessage">Creating Jira tickets...</p>
+                    <div class="progress mt-3">
+                        <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                             role="progressbar" style="width: 100%"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Vulnerability selection management
+let selectedVulns = new Set();
+
+// Header checkbox functionality
+const headerCheckbox = document.getElementById('headerCheckbox');
+if (headerCheckbox) {
+    headerCheckbox.addEventListener('change', function(e) {
+        const checkboxes = document.querySelectorAll('.vulnerability-checkbox');
+        checkboxes.forEach(cb => {
+            cb.checked = e.target.checked;
+            if (e.target.checked) {
+                selectedVulns.add(cb.value);
+            } else {
+                selectedVulns.delete(cb.value);
+            }
+        });
+        updateSelectedCount();
+    });
+}
+
+// Individual checkbox functionality
+document.querySelectorAll('.vulnerability-checkbox').forEach(cb => {
+    cb.addEventListener('change', function(e) {
+        if (e.target.checked) {
+            selectedVulns.add(e.target.value);
+        } else {
+            selectedVulns.delete(e.target.value);
+        }
+        updateSelectedCount();
+        
+        // Update header checkbox
+        const allCheckboxes = document.querySelectorAll('.vulnerability-checkbox');
+        const checkedCheckboxes = document.querySelectorAll('.vulnerability-checkbox:checked');
+        const headerCheckbox = document.getElementById('headerCheckbox');
+        if (headerCheckbox) {
+            headerCheckbox.checked = allCheckboxes.length === checkedCheckboxes.length;
+        }
+    });
+});
+
+function updateSelectedCount() {
+    const count = selectedVulns.size;
+    const selectedCountEl = document.getElementById('selectedCount');
+    const createTicketsBtnEl = document.getElementById('createTicketsBtn');
+    
+    if (selectedCountEl) {
+        selectedCountEl.textContent = `${count} selected`;
+    }
+    if (createTicketsBtnEl) {
+        createTicketsBtnEl.disabled = count === 0;
+    }
+}
+
+function createSelectedTickets() {
+    if (selectedVulns.size === 0) {
+        alert('Please select vulnerabilities to create tickets for.');
+        return;
+    }
+    
+    const modal = new bootstrap.Modal(document.getElementById('progressModal'));
+    modal.show();
+    
+    const vulnIds = Array.from(selectedVulns);
+    
+    fetch('/api/create_tickets', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            vulnerability_ids: vulnIds
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        modal.hide();
+        
+        if (data.successful > 0 || data.failed > 0) {
+            const message = `Ticket creation completed!\n\nSuccessful: ${data.successful}\nFailed: ${data.failed}`;
+            alert(message);
+            location.reload();
+        } else {
+            alert('No tickets were created. Please check the configuration and try again.');
+        }
+    })
+    .catch(error => {
+        modal.hide();
+        alert('Error creating tickets: ' + error.message);
+    });
+}
+
+function createSingleTicket(vulnId) {
+    const modal = new bootstrap.Modal(document.getElementById('progressModal'));
+    document.getElementById('progressMessage').textContent = 'Creating Jira ticket...';
+    modal.show();
+    
+    fetch('/api/create_tickets', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            vulnerability_ids: [vulnId]
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        modal.hide();
+        
+        if (data.successful > 0) {
+            alert('Ticket created successfully!');
+            location.reload();
+        } else {
+            const errorMsg = data.details && data.details[0] ? data.details[0].message : 'Unknown error';
+            alert('Failed to create ticket: ' + errorMsg);
+        }
+    })
+    .catch(error => {
+        modal.hide();
+        alert('Error creating ticket: ' + error.message);
+    });
+}
+
+function showVulnDetails(vulnId) {
+    // For now, show a simple modal with basic info
+    // In a real implementation, you'd fetch detailed data via API
+    const modal = new bootstrap.Modal(document.getElementById('vulnDetailsModal'));
+    document.getElementById('vulnDetailsContent').innerHTML = `
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2">Loading vulnerability details...</p>
+        </div>
+    `;
+    modal.show();
+    
+    // Simulate loading - in real implementation, fetch from API
+    setTimeout(() => {
+        document.getElementById('vulnDetailsContent').innerHTML = `
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle me-2"></i>
+                Vulnerability details would be displayed here. This feature can be enhanced to show:
+                <ul class="mt-2 mb-0">
+                    <li>Full vulnerability description</li>
+                    <li>Code context</li>
+                    <li>Remediation steps</li>
+                    <li>Related CVEs</li>
+                    <li>Ticket creation history</li>
+                </ul>
+            </div>
+        `;
+    }, 1000);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,319 @@
+{% extends "base.html" %}
+
+{% block title %}Upload Scan - SecureFlow{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-12">
+            <h1><i class="fas fa-cloud-upload-alt me-2"></i>Upload Security Scan</h1>
+            <p class="text-muted mb-4">Upload vulnerability scan results from various security tools to automatically create Jira tickets with detailed remediation guidance.</p>
+        </div>
+    </div>
+
+    <!-- Scan Type Selection -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <h4 class="mb-3"><i class="fas fa-layer-group me-2"></i>Select Scan Type</h4>
+            <div class="row">
+                <div class="col-lg-3 col-md-6 mb-3">
+                    <div class="card scan-type-card h-100 active" data-scan-type="application">
+                        <div class="card-body text-center">
+                            <div class="icon-wrapper mb-3">
+                                <i class="fas fa-code fa-lg text-white"></i>
+                            </div>
+                            <h6 class="mb-2">Application Security</h6>
+                            <small class="text-muted">SAST, DAST, code vulnerabilities</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6 mb-3">
+                    <div class="card scan-type-card h-100" data-scan-type="dependencies">
+                        <div class="card-body text-center">
+                            <div class="icon-wrapper mb-3">
+                                <i class="fas fa-puzzle-piece fa-lg text-white"></i>
+                            </div>
+                            <h6 class="mb-2">Dependencies</h6>
+                            <small class="text-muted">npm, pip, maven, gradle vulnerabilities</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6 mb-3">
+                    <div class="card scan-type-card h-100" data-scan-type="infrastructure">
+                        <div class="card-body text-center">
+                            <div class="icon-wrapper mb-3">
+                                <i class="fas fa-server fa-lg text-white"></i>
+                            </div>
+                            <h6 class="mb-2">Infrastructure as Code</h6>
+                            <small class="text-muted">Terraform, CloudFormation, Kubernetes</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6 mb-3">
+                    <div class="card scan-type-card h-100" data-scan-type="containers">
+                        <div class="card-body text-center">
+                            <div class="icon-wrapper mb-3">
+                                <i class="fab fa-docker fa-lg text-white"></i>
+                            </div>
+                            <h6 class="mb-2">Container Security</h6>
+                            <small class="text-muted">Docker, container image vulnerabilities</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header d-flex align-items-center">
+                    <i class="fas fa-upload me-2"></i>
+                    <h5 class="mb-0">Upload Scan Results</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" enctype="multipart/form-data" id="uploadForm">
+                        <input type="hidden" name="scan_type" id="scan_type" value="application">
+                        
+                        <div class="mb-4">
+                            <label for="scan_file" class="form-label">
+                                <i class="fas fa-file me-1"></i>Scan Results File *
+                            </label>
+                            <input type="file" class="form-control form-control-lg" id="scan_file" name="scan_file" 
+                                   accept=".json,.txt,.csv" required>
+                            <div class="form-text">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Supported formats: JSON, TXT, CSV. Maximum file size: 10MB.
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label for="scan_name" class="form-label">
+                                <i class="fas fa-tag me-1"></i>Scan Name
+                            </label>
+                            <input type="text" class="form-control" id="scan_name" name="scan_name" 
+                                   placeholder="e.g., Weekly Security Scan - Main Branch">
+                            <div class="form-text">
+                                Optional name for this scan. If empty, the filename will be used.
+                            </div>
+                        </div>
+                        
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="fas fa-rocket me-2"></i>Process Scan & Create Tickets
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <i class="fas fa-lightbulb me-2"></i>Supported Tools
+                </div>
+                <div class="card-body">
+                    <div id="supported-tools">
+                        <div class="tool-group" data-type="application">
+                            <h6 class="text-primary">Application Security</h6>
+                            <ul class="list-unstyled small mb-3">
+                                <li><i class="fas fa-check text-success me-1"></i>SonarQube</li>
+                                <li><i class="fas fa-check text-success me-1"></i>Checkmarx</li>
+                                <li><i class="fas fa-check text-success me-1"></i>Veracode</li>
+                                <li><i class="fas fa-check text-success me-1"></i>Bandit</li>
+                                <li><i class="fas fa-check text-success me-1"></i>ESLint Security</li>
+                            </ul>
+                        </div>
+                        <div class="tool-group d-none" data-type="dependencies">
+                            <h6 class="text-primary">Dependency Scanners</h6>
+                            <ul class="list-unstyled small mb-3">
+                                <li><i class="fas fa-check text-success me-1"></i>npm audit</li>
+                                <li><i class="fas fa-check text-success me-1"></i>pip-audit</li>
+                                <li><i class="fas fa-check text-success me-1"></i>OWASP Dependency Check</li>
+                                <li><i class="fas fa-check text-success me-1"></i>Snyk</li>
+                                <li><i class="fas fa-check text-success me-1"></i>WhiteSource</li>
+                            </ul>
+                        </div>
+                        <div class="tool-group d-none" data-type="infrastructure">
+                            <h6 class="text-primary">Infrastructure Scanners</h6>
+                            <ul class="list-unstyled small mb-3">
+                                <li><i class="fas fa-check text-success me-1"></i>Checkov</li>
+                                <li><i class="fas fa-check text-success me-1"></i>TFSec</li>
+                                <li><i class="fas fa-check text-success me-1"></i>Terrascan</li>
+                                <li><i class="fas fa-check text-success me-1"></i>Kube-score</li>
+                                <li><i class="fas fa-check text-success me-1"></i>AWS Config</li>
+                            </ul>
+                        </div>
+                        <div class="tool-group d-none" data-type="containers">
+                            <h6 class="text-primary">Container Scanners</h6>
+                            <ul class="list-unstyled small mb-3">
+                                <li><i class="fas fa-check text-success me-1"></i>Trivy</li>
+                                <li><i class="fas fa-check text-success me-1"></i>Clair</li>
+                                <li><i class="fas fa-check text-success me-1"></i>Twistlock</li>
+                                <li><i class="fas fa-check text-success me-1"></i>Aqua Security</li>
+                                <li><i class="fas fa-check text-success me-1"></i>Docker Scout</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <i class="fas fa-code me-2"></i>JSON Format Examples
+                </div>
+                <div class="card-body">
+                    <div id="json-examples">
+                        <!-- Application Security Example -->
+                        <div class="example-group" data-type="application">
+                            <h6>Required Fields:</h6>
+                            <ul class="small">
+                                <li><code>file</code> - File path</li>
+                                <li><code>line</code> - Line number</li>
+                                <li><code>severity</code> - critical, high, medium, low</li>
+                                <li><code>type</code> or <code>rule</code> - Vulnerability type</li>
+                                <li><code>description</code> or <code>message</code> - Description</li>
+                            </ul>
+                            
+                            <h6>Optional Fields:</h6>
+                            <ul class="small">
+                                <li><code>recommendation</code> - Detailed fix recommendation</li>
+                                <li><code>cve</code> - CVE identifier</li>
+                                <li><code>cve_details</code> - Additional CVE information</li>
+                                <li><code>impact</code> - Business impact description</li>
+                                <li><code>references</code> - Links to advisories</li>
+                            </ul>
+                            
+                            <h6>Basic Example:</h6>
+                            <pre class="small bg-dark p-2 rounded"><code>[
+  {
+    "file": "src/auth/login.py",
+    "line": 42,
+    "severity": "high",
+    "type": "SQL Injection",
+    "description": "Potential SQL injection vulnerability",
+    "recommendation": "Use parameterized queries"
+  }
+]</code></pre>
+                            
+                            <h6>Complete Example:</h6>
+                            <pre class="small bg-dark p-2 rounded"><code>[
+  {
+    "file": "src/auth/login.py",
+    "line": 42,
+    "severity": "critical",
+    "type": "SQL Injection",
+    "description": "User input directly concatenated into SQL query",
+    "recommendation": "Use parameterized queries: cursor.execute('SELECT * FROM users WHERE id = ?', [user_id])",
+    "cve": "CVE-2021-44228",
+    "cve_details": "Remote code execution vulnerability",
+    "impact": "Could lead to complete database compromise",
+    "references": "https://owasp.org/www-community/attacks/SQL_Injection"
+  }
+]</code></pre>
+                        </div>
+
+                        <!-- Dependencies Example -->
+                        <div class="example-group d-none" data-type="dependencies">
+                            <h6>Dependencies Format:</h6>
+                            <pre class="small bg-dark p-2 rounded"><code>[
+  {
+    "file": "package.json",
+    "line": 15,
+    "severity": "high",
+    "type": "Vulnerable Dependency",
+    "description": "Using outdated version of express with security vulnerabilities",
+    "recommendation": "Update to express@4.18.2 or later: npm install express@latest",
+    "cve": "CVE-2022-24999",
+    "cve_details": "DoS vulnerability in Express.js < 4.17.3",
+    "package_name": "express",
+    "current_version": "4.16.0",
+    "fixed_version": "4.18.2"
+  }
+]</code></pre>
+                        </div>
+
+                        <!-- Infrastructure Example -->
+                        <div class="example-group d-none" data-type="infrastructure">
+                            <h6>Infrastructure Format:</h6>
+                            <pre class="small bg-dark p-2 rounded"><code>[
+  {
+    "file": "terraform/main.tf",
+    "line": 25,
+    "severity": "medium",
+    "type": "Insecure Configuration",
+    "description": "S3 bucket allows public read access",
+    "recommendation": "Set bucket ACL to private and use bucket policies for controlled access",
+    "resource": "aws_s3_bucket.example",
+    "rule_id": "CKV_AWS_20",
+    "impact": "Potential data exposure"
+  }
+]</code></pre>
+                        </div>
+
+                        <!-- Container Example -->
+                        <div class="example-group d-none" data-type="containers">
+                            <h6>Container Format:</h6>
+                            <pre class="small bg-dark p-2 rounded"><code>[
+  {
+    "file": "Dockerfile",
+    "line": 3,
+    "severity": "high",
+    "type": "Vulnerable Base Image",
+    "description": "Base image contains known vulnerabilities",
+    "recommendation": "Update to ubuntu:22.04 or use distroless images",
+    "cve": "CVE-2023-1234",
+    "image": "ubuntu:18.04",
+    "layer": "sha256:abc123...",
+    "package": "libssl1.1"
+  }
+]</code></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const scanTypeCards = document.querySelectorAll('.scan-type-card');
+    const scanTypeInput = document.getElementById('scan_type');
+    const toolGroups = document.querySelectorAll('.tool-group');
+    const exampleGroups = document.querySelectorAll('.example-group');
+    
+    scanTypeCards.forEach(card => {
+        card.addEventListener('click', function() {
+            // Remove active class from all cards
+            scanTypeCards.forEach(c => c.classList.remove('active'));
+            // Add active class to clicked card
+            this.classList.add('active');
+            
+            // Update hidden input
+            const scanType = this.dataset.scanType;
+            scanTypeInput.value = scanType;
+            
+            // Show/hide tool groups
+            toolGroups.forEach(group => {
+                if (group.dataset.type === scanType) {
+                    group.classList.remove('d-none');
+                } else {
+                    group.classList.add('d-none');
+                }
+            });
+            
+            // Show/hide example groups
+            exampleGroups.forEach(group => {
+                if (group.dataset.type === scanType) {
+                    group.classList.remove('d-none');
+                } else {
+                    group.classList.add('d-none');
+                }
+            });
+        });
+    });
+});
+</script>
+{% endblock %}
